@@ -1510,6 +1510,18 @@ projects:
           BRAND_LOGO_URL: "/brand-jbw-logo.png"
           BRAND_ACCENT: "#d897a0"
           BRAND_THEME_COLOR: "#645454"
+          # Bootstraps the first profile created on this instance as its admin, so Surj's own
+          # sign-in becomes the trainer account with no ADMIN_UIDS edit needed (the chart has
+          # no Secret template, so ADMIN_UIDS/secretEnv isn't wired up - this plain env var is
+          # the one that works). Harmless to leave set after bootstrap: it only acts once, on
+          # an instance with zero profiles.
+          FIRST_USER_ADMIN: "1"
+          # No anonymous "Continue without account" on a real client-facing instance.
+          ALLOW_GUEST: "0"
+          # INVITE_ONLY deliberately NOT set yet. Per docs/SELF_HOSTING.md: switching it on
+          # before anyone has signed up would lock out the very first (admin) signup too,
+          # since nobody would exist yet to generate an invite code. Sign up as the first
+          # profile first, then add `INVITE_ONLY: "1"` here in a follow-up commit.
     extraSources:
     - url: git@github.com:polarpoint-io/helm-library-manifests.git
       path: .
