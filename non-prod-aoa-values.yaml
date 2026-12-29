@@ -1474,6 +1474,11 @@ projects:
     labels:
       service: tooling
     values: |
+      # ghcr.io/bainss/opentrainer-{api,web} are private packages now - pull them
+      # with the opentrainer-ghcr-pull Secret the externalSecrets block below
+      # creates, rather than anonymously.
+      imagePullSecrets:
+        - name: opentrainer-ghcr-pull
       api:
         env:
           RP_ID: trainer.polarpoint.io
@@ -1505,6 +1510,31 @@ projects:
           syncWave: "-1"
           secretStore: {name: cluster-secrets-store, kind: ClusterSecretStore}
           issuer: letsencrypt-dns01
+
+        # 2026-12-29: ghcr.io/bainss/opentrainer-{api,web}:edge started refusing
+        # anonymous pulls (401 on the anonymous token exchange) - bainss/opentrainer
+        # is a private repo, and a fresh push appears to have re-linked both
+        # container packages as private (nothing on the cluster side changed to
+        # cause this; the images pulled anonymously fine before). Rather than make
+        # the packages public again, this pulls them with a PAT instead - the
+        # opentrainer-ghcr-pull Secret below, referenced by the Deployments'
+        # imagePullSecrets.
+        #
+        # username/token must already exist in the secret store as
+        # opentrainer-ghcr-pull{username,token} - username is the GitHub user the
+        # PAT belongs to, token is a PAT with read:packages scope on
+        # bainss/opentrainer. Create that PAT by hand; nothing here can create one.
+        externalSecrets:
+          - secretName: opentrainer-ghcr-pull
+            namespace: opentrainer
+            refreshInterval: 1h
+            template:
+              type: kubernetes.io/dockerconfigjson
+              data:
+                .dockerconfigjson: '{"auths":{"ghcr.io":{"username":"{{ .username }}","password":"{{ .token }}","auth":"{{ printf "%s:%s" .username .token | b64enc }}"}}}'
+            data:
+              - {secretKey: username, remoteRef: {key: opentrainer-ghcr-pull, property: username}}
+              - {secretKey: token, remoteRef: {key: opentrainer-ghcr-pull, property: token}}
 
         certificates:
           - name: opentrainer-tls
