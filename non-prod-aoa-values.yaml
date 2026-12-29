@@ -1501,6 +1501,13 @@ projects:
           # before anyone has signed up would lock out the very first (admin) signup too,
           # since nobody would exist yet to generate an invite code. Sign up as the first
           # profile first, then add `INVITE_ONLY: "1"` here in a follow-up commit.
+      web:
+        # This Application's targetCluster (192.168.11.80, "tooling") own CoreDNS ClusterIP -
+        # `kubectl -n kube-system get svc rke2-coredns-rke2-coredns` (RKE2 names it differently
+        # from vanilla kube-dns). Needed so nginx can resolve BACKEND (opentrainer-api) - see
+        # web.resolver's own comment in the chart's values.yaml for why. Every /api call 502'd
+        # with "opentrainer-api could not be resolved" until this was set.
+        resolver: "10.43.0.10"
     extraSources:
     - url: git@github.com:polarpoint-io/helm-library-manifests.git
       path: .
