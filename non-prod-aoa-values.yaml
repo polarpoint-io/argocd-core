@@ -1485,7 +1485,10 @@ projects:
           ORIGIN: https://trainer.polarpoint.io
           BRAND_NAME: "Jane Bains Wellness"
           BRAND_SHORT_NAME: "JBW"
-          BRAND_TAGLINE: "Personal training, your way"
+          BRAND_TAGLINE: "Nutrition, movement & lifestyle medicine"
+          # From Jane's own bio: nutrition, movement and lifestyle medicine practitioner,
+          # helping women 40+ reclaim their body confidence and mindset.
+          BRAND_SUBTITLE: "Helping women 40+ reclaim their body confidence and mindset"
           BRAND_LOGO_URL: "/brand-jbw-logo.png"
           BRAND_ACCENT: "#d897a0"
           BRAND_THEME_COLOR: "#645454"
