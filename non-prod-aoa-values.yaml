@@ -350,7 +350,17 @@ projects:
   - name: tailscale-operator
     url: https://pkgs.tailscale.com/helmcharts
     chart: tailscale-operator
-    targetRevision: 1.98.4
+    # 2026-12-29: bumped 1.98.4 -> 1.106.6 while chasing why Funnel never got
+    # configured on the opentrainer tls-proxy's annotation-based Service - the
+    # operator's own logs showed it reconciling the Service (exposing over
+    # tailscale) but never touching Funnel, and `tailscale funnel status` on
+    # the proxy pod confirmed no serve config was ever applied, despite the
+    # tailscale.com/funnel annotation + the ACL nodeAttrs grant both being in
+    # place. 8 minor versions of fixes between these; CRD/values shape for the
+    # fields we actually set (operatorConfig.defaultTags/.hostname, oauth) is
+    # unchanged - validated via `helm template` against the real chart before
+    # pushing.
+    targetRevision: 1.106.6
     namespace: tailscale
     labels:
       service: foundational
