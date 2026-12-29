@@ -1575,6 +1575,14 @@ projects:
             certSecret: opentrainer-tls
             serviceName: opentrainer-tls-proxy
             tailscaleHostname: opentrainer
+            # 2026-12-29: this is Jane's client-facing app, not an internal tool like the other
+            # tlsProxies entries in this file - `tailscale.com/expose` alone only reaches devices
+            # on this tailnet, which is no use to an actual client on their own phone. Funnel makes
+            # it reachable from the public internet over the same hostname/cert. Requires Funnel to
+            # be turned on for this node in the Tailscale admin console (Settings -> node -> Funnel)
+            # separately from this annotation - the annotation alone does nothing until that's done.
+            serviceAnnotations:
+              tailscale.com/funnel: "true"
             routes:
               - {path: "/", upstream: "http://opentrainer:80"}
 
