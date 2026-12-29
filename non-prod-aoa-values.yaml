@@ -1542,10 +1542,29 @@ projects:
             host: trainer.polarpoint.io
 
         tlsProxies:
+          # 2026-12-29: this entry's own name ("opentrainer") collided with the
+          # app chart's own backend Service, also named "opentrainer" (the
+          # upstream this proxy forwards to, below). Both are tracked by this
+          # one Application, and the tlsProxies template defaults the exposed/
+          # Tailscale Service's name to this entry's `name` field - so without
+          # serviceName/tailscaleHostname set apart, ArgoCD flagged a
+          # RepeatedResourceWarning on Service/opentrainer/opentrainer and
+          # whichever manifest synced last silently won, dropping either the
+          # Tailscale exposure or the port-80 backend. Showed up as a 504 on
+          # trainer.polarpoint.io the first time this ever got exercised
+          # end-to-end (DNS never resolved here before today). serviceName
+          # renames the Kubernetes object only; tailscaleHostname keeps it on
+          # the same pre-existing Tailscale device/IP (100.91.121.125), so no
+          # DNS change is needed. agenthive's tlsProxy entry has this same
+          # name == upstream-service-name pattern and is likely exposed to the
+          # identical bug, just never exercised either (hive.polarpoint.io
+          # doesn't resolve yet) - worth the same fix when that's picked up.
           - name: opentrainer
             namespace: opentrainer
             host: trainer.polarpoint.io
             certSecret: opentrainer-tls
+            serviceName: opentrainer-tls-proxy
+            tailscaleHostname: opentrainer
             routes:
               - {path: "/", upstream: "http://opentrainer:80"}
 
