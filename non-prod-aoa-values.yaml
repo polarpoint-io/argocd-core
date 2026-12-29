@@ -1448,59 +1448,23 @@ projects:
                 - {path: "/", upstream: "http://agenthive-ui:8080"}
 
           # DNS: hive.polarpoint.io/hive-ui.polarpoint.io had no public
-          # record at all until now - point them at the Tailscale CGNAT IPs
-          # the tailscale-operator already assigned the tlsProxies' Services
+          # record at all - point them at the Tailscale CGNAT IPs the
+          # tailscale-operator already assigned the tlsProxies' Services
           # above (agenthive/agenthive-ui tailnet devices, tag:k8s), the
-          # same pattern grc.polarpoint.io already uses. Crossplane-managed
-          # via the AWS provider installed by the crossplane-manifests-non-
-          # prod Application (platform-engineering/iac/crossplane-
-          # manifests/non-prod/values.yaml) - that Application's
-          # upbound-provider-aws-route53 Provider must sync before this
-          # CRD exists. It's a separate Application so there's a race: this
-          # may show a transient sync error until that lands, but automated
-          # sync retries on its own (selfHeal:false just means no *forced*
-          # re-sync, not no retry).
+          # same pattern grc.polarpoint.io already uses.
           #
-          # 2026-12-29: explicitly waved past the chart's `global.syncWave: "-1"`
-          # default (see opentrainer-non-prod below for the full reasoning) -
-          # these two records hit "no matches for kind Record" on every fresh
-          # bootstrap until crossplane-manifests' Route53 provider installs, and
-          # at wave "-1" that stalls agenthive's own Deployment/Service/PVC
-          # (wave "0") behind a resource that can't succeed yet. Moving them
-          # later means the app always deploys regardless of this record's state.
-          customResources:
-            - apiVersion: route53.aws.upbound.io/v1beta1
-              kind: Record
-              metadata:
-                name: agenthive-hive-polarpoint-io
-                annotations: {argocd.argoproj.io/sync-wave: "1"}
-              spec:
-                forProvider:
-                  zoneId: ZND0T184EWHJG
-                  region: eu-west-1
-                  name: hive.polarpoint.io
-                  type: A
-                  ttl: 300
-                  records:
-                    - "100.95.235.85"
-                providerConfigRef:
-                  name: default
-            - apiVersion: route53.aws.upbound.io/v1beta1
-              kind: Record
-              metadata:
-                name: agenthive-hive-ui-polarpoint-io
-                annotations: {argocd.argoproj.io/sync-wave: "1"}
-              spec:
-                forProvider:
-                  zoneId: ZND0T184EWHJG
-                  region: eu-west-1
-                  name: hive-ui.polarpoint.io
-                  type: A
-                  ttl: 300
-                  records:
-                    - "100.126.224.114"
-                providerConfigRef:
-                  name: default
+          # 2026-12-29: the route53.aws.upbound.io/v1beta1 Record customResources
+          # for these two used to live right here, but they never actually
+          # worked - this Application targets the multitenant cluster
+          # (192.168.11.63), while Crossplane's AWS Route53 provider only runs
+          # on the hub (crossplane-manifests-non-prod has no targetCluster
+          # override, so it defaults to kubernetes.default.svc - the hub, not
+          # this app's cluster). The Record CRD was never going to exist here
+          # no matter how long ArgoCD retried. Moved to
+          # platform-engineering/iac/crossplane-manifests/non-prod/values.yaml,
+          # next to the Provider/ProviderConfig that actually back it - a
+          # Route53 Record is just an AWS API call, it has no reason to be
+          # colocated with the workload cluster it happens to describe.
   - name: opentrainer-non-prod
     appLabel: opentrainer
     url: git@github.com:polarpoint-io/argocd-applications.git
@@ -1557,41 +1521,20 @@ projects:
 
         # Confirmed 2026-12-29: unlike schedule.polarpoint.io/grc.polarpoint.io,
         # trainer.polarpoint.io did NOT resolve (no public DNS record at all - curl
-        # failed with a DNS-level connect_unreachable, getent returned nothing). Same
-        # situation agenthive hit, same fix: an explicit Route53 Record, pointed at
-        # the `opentrainer` machine's Tailscale address from the admin console
-        # (https://console.tailscale.com/admin/machines) - 100.91.121.125.
+        # failed with a DNS-level connect_unreachable, getent returned nothing).
         #
-        # This Record's CRD comes from a DIFFERENT Application
-        # (platform-engineering/iac/crossplane-manifests/non-prod's
-        # upbound-provider-aws-route53 Provider) - on a fresh sync it can hit
-        # "no matches for kind Record" until that Provider installs its CRDs.
-        # Sync-waves can't make ArgoCD wait on another Application, but they DO
-        # stop that failure from blocking resources *in this same sync* - the
-        # chart's `global.syncWave: "-1"` default (certificates/tlsProxies above)
-        # and the main chart's Deployment/PVC/Service (wave "0") would otherwise
-        # sit in earlier/equal waves and never reach Healthy while this resource
-        # keeps erroring. Explicitly overriding this one resource to a LATER wave
-        # (same per-resource override pattern crossplane-manifests' own
-        # customResources use) means the app and its TLS/cert setup always land
-        # regardless of this record's state, and ArgoCD just keeps retrying this
-        # wave on its own until the CRD exists - same self-healing behavior
-        # agenthive's equivalent records already rely on, just no longer able to
-        # hold up anything else.
-        customResources:
-          - apiVersion: route53.aws.upbound.io/v1beta1
-            kind: Record
-            metadata:
-              name: opentrainer-trainer-polarpoint-io
-              annotations: {argocd.argoproj.io/sync-wave: "1"}
-            spec:
-              forProvider:
-                zoneId: ZND0T184EWHJG
-                region: eu-west-1
-                name: trainer.polarpoint.io
-                type: A
-                ttl: 300
-                records:
-                  - "100.91.121.125"
-              providerConfigRef:
-                name: default
+        # The route53.aws.upbound.io/v1beta1 Record for this used to live right
+        # here, same as agenthive's two had. Neither ever actually worked: this
+        # Application targets the tooling cluster (192.168.11.80), while
+        # Crossplane's AWS Route53 provider only runs on the hub
+        # (crossplane-manifests-non-prod has no targetCluster override, so it
+        # defaults to kubernetes.default.svc - the hub, not this app's cluster).
+        # The Record CRD was never going to exist here, no matter how long
+        # ArgoCD retried - a sync-wave only orders resources within one
+        # Application's own sync, it can't make one Application wait on another,
+        # and it certainly can't conjure a CRD onto a cluster it was never
+        # installed on. Moved to platform-engineering/iac/crossplane-manifests/
+        # non-prod/values.yaml, next to the Provider/ProviderConfig that actually
+        # back it - pointed at the `opentrainer` machine's Tailscale address from
+        # the admin console (https://console.tailscale.com/admin/machines) -
+        # 100.91.121.125.
