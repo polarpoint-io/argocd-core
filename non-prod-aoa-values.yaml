@@ -1460,11 +1460,20 @@ projects:
           # may show a transient sync error until that lands, but automated
           # sync retries on its own (selfHeal:false just means no *forced*
           # re-sync, not no retry).
+          #
+          # 2026-12-29: explicitly waved past the chart's `global.syncWave: "-1"`
+          # default (see opentrainer-non-prod below for the full reasoning) -
+          # these two records hit "no matches for kind Record" on every fresh
+          # bootstrap until crossplane-manifests' Route53 provider installs, and
+          # at wave "-1" that stalls agenthive's own Deployment/Service/PVC
+          # (wave "0") behind a resource that can't succeed yet. Moving them
+          # later means the app always deploys regardless of this record's state.
           customResources:
             - apiVersion: route53.aws.upbound.io/v1beta1
               kind: Record
               metadata:
                 name: agenthive-hive-polarpoint-io
+                annotations: {argocd.argoproj.io/sync-wave: "1"}
               spec:
                 forProvider:
                   zoneId: ZND0T184EWHJG
@@ -1480,6 +1489,7 @@ projects:
               kind: Record
               metadata:
                 name: agenthive-hive-ui-polarpoint-io
+                annotations: {argocd.argoproj.io/sync-wave: "1"}
               spec:
                 forProvider:
                   zoneId: ZND0T184EWHJG
@@ -1552,19 +1562,28 @@ projects:
         # the `opentrainer` machine's Tailscale address from the admin console
         # (https://console.tailscale.com/admin/machines) - 100.91.121.125.
         #
-        # via the AWS provider installed by the crossplane-manifests-non-
-        # prod Application (platform-engineering/iac/crossplane-
-        # manifests/non-prod/values.yaml) - that Application's
-        # upbound-provider-aws-route53 Provider must sync before this
-        # CRD exists. It's a separate Application so there's a race: this
-        # may show a transient sync error until that lands, but automated
-        # sync retries on its own (selfHeal:false just means no *forced*
-        # re-sync, not no retry).
+        # This Record's CRD comes from a DIFFERENT Application
+        # (platform-engineering/iac/crossplane-manifests/non-prod's
+        # upbound-provider-aws-route53 Provider) - on a fresh sync it can hit
+        # "no matches for kind Record" until that Provider installs its CRDs.
+        # Sync-waves can't make ArgoCD wait on another Application, but they DO
+        # stop that failure from blocking resources *in this same sync* - the
+        # chart's `global.syncWave: "-1"` default (certificates/tlsProxies above)
+        # and the main chart's Deployment/PVC/Service (wave "0") would otherwise
+        # sit in earlier/equal waves and never reach Healthy while this resource
+        # keeps erroring. Explicitly overriding this one resource to a LATER wave
+        # (same per-resource override pattern crossplane-manifests' own
+        # customResources use) means the app and its TLS/cert setup always land
+        # regardless of this record's state, and ArgoCD just keeps retrying this
+        # wave on its own until the CRD exists - same self-healing behavior
+        # agenthive's equivalent records already rely on, just no longer able to
+        # hold up anything else.
         customResources:
           - apiVersion: route53.aws.upbound.io/v1beta1
             kind: Record
             metadata:
               name: opentrainer-trainer-polarpoint-io
+              annotations: {argocd.argoproj.io/sync-wave: "1"}
             spec:
               forProvider:
                 zoneId: ZND0T184EWHJG
