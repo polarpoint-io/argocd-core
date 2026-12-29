@@ -1491,8 +1491,18 @@ projects:
         - name: opentrainer-ghcr-pull
       api:
         env:
-          RP_ID: trainer.polarpoint.io
-          ORIGIN: https://trainer.polarpoint.io
+          # 2026-12-29: switched from trainer.polarpoint.io to the client's own brand
+          # domain now that public access goes through a Cloudflare Tunnel on
+          # train.janebainswellness.com, not the Tailscale Funnel path (which never
+          # worked - Funnel has no Service support, only Ingress, and even then its
+          # cert only covers *.ts.net, never a custom domain - see this file's
+          # tlsProxies entry below for the full story). Confirmed safe to switch RP_ID
+          # outright: only test/demo passkeys exist on trainer.polarpoint.io so far,
+          # per Surj. trainer.polarpoint.io's Tailscale-only tlsProxy is left in place
+          # below for internal debugging access - no passkey login will work there
+          # anymore once this takes effect, by design.
+          RP_ID: train.janebainswellness.com
+          ORIGIN: https://train.janebainswellness.com
           BRAND_NAME: "Jane Bains Wellness"
           BRAND_SHORT_NAME: "JBW"
           BRAND_TAGLINE: "Nutrition, movement & lifestyle medicine"
@@ -1555,6 +1565,60 @@ projects:
             data:
               - {secretKey: username, remoteRef: {key: opentrainer-ghcr-pull, property: username}}
               - {secretKey: token, remoteRef: {key: opentrainer-ghcr-pull, property: token}}
+
+          # 2026-12-29: cloudflared's run token for the "opentrainer-jbw" Tunnel
+          # (Tunnel ID a6f27631-2daf-4ae1-907f-70e7c70b6bc5), created in the Cloudflare
+          # dashboard for train.janebainswellness.com public access - see the RP_ID
+          # comment above for why this replaced the Tailscale Funnel approach.
+          # token must already exist in the secret store as
+          # cloudflared-opentrainer-jbw{token} - this is the single opaque token
+          # cloudflared takes with `tunnel run --token`, not split into components.
+          # Create it by hand; nothing here can create one.
+          - secretName: cloudflared-opentrainer-jbw
+            namespace: opentrainer
+            refreshInterval: 1h
+            data:
+              - {secretKey: token, remoteRef: {key: cloudflared-opentrainer-jbw, property: token}}
+
+        # cloudflared itself: outbound-only connection to Cloudflare's edge, no
+        # Service/Ingress needed on this side at all - the Tunnel's Public Hostname
+        # route (configured in the Cloudflare dashboard once the janebainswellness.com
+        # zone finishes activating) is what maps train.janebainswellness.com to
+        # http://opentrainer-web:80 inside this cluster. Kept as a plain Deployment via
+        # this chart's customResources escape hatch - no typed template for this chart
+        # has first-class cloudflared support.
+        customResources:
+          - apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: cloudflared-opentrainer-jbw
+              namespace: opentrainer
+            spec:
+              replicas: 2
+              selector:
+                matchLabels:
+                  app: cloudflared-opentrainer-jbw
+              template:
+                metadata:
+                  labels:
+                    app: cloudflared-opentrainer-jbw
+                spec:
+                  containers:
+                    - name: cloudflared
+                      image: cloudflare/cloudflared:latest
+                      args:
+                        - tunnel
+                        - --no-autoupdate
+                        - run
+                      env:
+                        - name: TUNNEL_TOKEN
+                          valueFrom:
+                            secretKeyRef:
+                              name: cloudflared-opentrainer-jbw
+                              key: token
+                      resources:
+                        requests: {cpu: 10m, memory: 32Mi}
+                        limits: {memory: 128Mi}
 
         certificates:
           - name: opentrainer-tls
