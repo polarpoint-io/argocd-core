@@ -1581,12 +1581,14 @@ projects:
               - {secretKey: token, remoteRef: {key: cloudflared-opentrainer-jbw, property: token}}
 
         # cloudflared itself: outbound-only connection to Cloudflare's edge, no
-        # Service/Ingress needed on this side at all - the Tunnel's Public Hostname
-        # route (configured in the Cloudflare dashboard once the janebainswellness.com
-        # zone finishes activating) is what maps train.janebainswellness.com to
-        # http://opentrainer-web:80 inside this cluster. Kept as a plain Deployment via
-        # this chart's customResources escape hatch - no typed template for this chart
-        # has first-class cloudflared support.
+        # Service/Ingress needed on this side at all - the Tunnel's Public Hostname route
+        # (configured in the Cloudflare dashboard) maps train.janebainswellness.com to
+        # http://opentrainer.opentrainer.svc.cluster.local:80 inside this cluster - the
+        # same "opentrainer" web Service the trainer.polarpoint.io tlsProxy below already
+        # targets (web/api split, 54510f89, kept the public web Service's name unchanged
+        # on purpose, so this and that tlsProxy's upstream both still point at it). Kept
+        # as a plain Deployment via this chart's customResources escape hatch - no typed
+        # template for this chart has first-class cloudflared support.
         customResources:
           - apiVersion: apps/v1
             kind: Deployment
